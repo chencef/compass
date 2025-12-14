@@ -24,17 +24,22 @@ export function useCompass({ onData, onError, frequency = 500 }: CompassConfig) 
         onErrorRef.current = onError;
     }, [onData, onError]);
 
-    // Handle screen orientation changes
+    // Handle screen orientation changes to adjust the compass heading accordingly.
     useEffect(() => {
         const handleScreenOrientation = () => {
-            setScreenAngle(window.screen.orientation.angle || 0);
+            // screen.orientation.angle gives the angle of the screen from its natural orientation.
+            setScreenAngle(window.screen?.orientation?.angle || 0);
         };
         
-        window.screen.orientation.addEventListener('change', handleScreenOrientation);
-        handleScreenOrientation(); // Initial angle
+        if (window.screen?.orientation) {
+            window.screen.orientation.addEventListener('change', handleScreenOrientation);
+            handleScreenOrientation(); // Get initial angle
+        }
 
         return () => {
-            window.screen.orientation.removeEventListener('change', handleScreenOrientation);
+            if (window.screen?.orientation) {
+                window.screen.orientation.removeEventListener('change', handleScreenOrientation);
+            }
         };
     }, []);
     
@@ -46,20 +51,31 @@ export function useCompass({ onData, onError, frequency = 500 }: CompassConfig) 
 
         let compassHeading: number | null = null;
 
-        // For iOS devices - the gold standard
+        // For iOS devices (Safari) - provides a direct compass reading.
         if ((event as any).webkitCompassHeading) {
             compassHeading = (event as any).webkitCompassHeading;
         } 
-        // For Android/other devices with absolute orientation
+        // For Android/other devices with absolute orientation data.
         else if (event.absolute && event.alpha !== null) {
-            // alpha is counter-clockwise, compass is clockwise.
-            // We also need to factor in the screen orientation.
+            // The `alpha` value is the rotation around the Z-axis, reported in degrees (0-360).
+            // It's 0 when the top of the device points North.
+            // The value increases as the device is rotated counter-clockwise.
+            // Compass heading increases clockwise, so we subtract from 360.
+            // We then add the screen angle to compensate for the device's rotation.
             compassHeading = (360 - event.alpha + screenAngle) % 360;
         }
 
         if (compassHeading !== null) {
             lastEmitTime.current = now;
             onDataRef.current(Math.round(compassHeading));
+        } else if (!isEnabled.current) {
+            // If we're not getting a heading and we just started, it might be an unsupported browser.
+            // But we give it a moment before concluding that.
+            setTimeout(() => {
+                if (!isEnabled.current) {
+                    onErrorRef.current("您的瀏覽器可能不支援或未提供準確的羅盤數據。");
+                }
+            }, 1000);
         }
     }, [frequency, screenAngle]);
 
@@ -68,7 +84,7 @@ export function useCompass({ onData, onError, frequency = 500 }: CompassConfig) 
         
         handleOrientationGlobal = handleOrientation;
 
-        // For iOS 13+
+        // For iOS 13+ which requires explicit permission from the user.
         if (typeof DeviceOrientationEvent !== 'undefined' && typeof (DeviceOrientationEvent as any).requestPermission === 'function') {
             try {
                 const response = await (DeviceOrientationEvent as any).requestPermission();
@@ -79,29 +95,42 @@ export function useCompass({ onData, onError, frequency = 500 }: CompassConfig) 
                     onErrorRef.current("使用者拒絕了羅盤權限");
                 }
             } catch (error) {
-                onErrorRef.current("權限請求發生錯誤: " + (error instanceof Error ? error.message : String(error)));
+                const message = error instanceof Error ? error.message : String(error);
+                // Don't show generic cancellation errors.
+                if (!message.toLowerCase().includes('cancellation')) {
+                    onErrorRef.current("權限請求發生錯誤: " + message);
+                }
             }
         } else {
-             // For Android or older iOS, prefer 'deviceorientationabsolute'
+            let listenerAdded = false;
+             // For Android or older iOS, prefer 'deviceorientationabsolute' if available,
+             // as it provides orientation data with respect to the Earth's frame of reference.
             if ('ondeviceorientationabsolute' in window) {
                 window.addEventListener('deviceorientationabsolute', handleOrientationGlobal);
+                listenerAdded = true;
             } else if ('ondeviceorientation' in window) {
                 window.addEventListener('deviceorientation', handleOrientationGlobal);
+                listenerAdded = true;
+            } 
+            
+            if (listenerAdded) {
+                isEnabled.current = true;
             } else {
                 onErrorRef.current("您的瀏覽器不支援裝置方向感應器");
-                return;
             }
-            isEnabled.current = true;
         }
     }, [handleOrientation]);
     
     const stop = useCallback(() => {
         if (!isEnabled.current || !handleOrientationGlobal) return;
         
+        // Remove listeners from both possible events to be safe.
         window.removeEventListener('deviceorientationabsolute', handleOrientationGlobal);
         window.removeEventListener('deviceorientation', handleOrientationGlobal);
+        
         isEnabled.current = false;
         handleOrientationGlobal = null;
+        lastEmitTime.current = 0; // Reset timer
     }, []);
 
     // Cleanup on unmount
