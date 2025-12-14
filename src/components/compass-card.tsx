@@ -1,11 +1,10 @@
 "use client";
 
 import { useState, useCallback } from 'react';
-import { useCompass } from '@/hooks/use-compass';
+import { useCompass, useToast } from '@/hooks'; // Updated import
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Compass } from 'lucide-react';
-import { useToast } from "@/hooks/use-toast";
 
 export function CompassCard() {
     const [heading, setHeading] = useState<number | null>(null);
@@ -28,7 +27,6 @@ export function CompassCard() {
     }, [toast]);
 
     const { start, stop } = useCompass({
-        frequency: 100, // Update more frequently for smoother display
         onData: handleData,
         onError: handleError,
     });
