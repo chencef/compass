@@ -67,7 +67,7 @@ export function useCompass({ onData, onError, frequency = 500 }: CompassConfig) 
 
         if (compassHeading !== null) {
             lastEmitTime.current = now;
-            onDataRef.current(Math.round(compassHeading));
+            onDataRef.current(compassHeading); // Return raw value
         } else if (!isEnabled.current) {
             // If we're not getting a heading and we just started, it might be an unsupported browser.
             // But we give it a moment before concluding that.
