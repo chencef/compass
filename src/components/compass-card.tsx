@@ -6,6 +6,15 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Compass, Send } from 'lucide-react';
 
+// ##################################################################
+// # 1. 將下面的變數替換成您 Ngrok 產生的公開網址
+// ##################################################################
+const BACKEND_URL = 'https://YOUR_NGROK_URL_HERE.ngrok-free.app/api/update-heading';
+// ##################################################################
+// # 例如: const BACKEND_URL = 'https://1a2b-3c4d.ngrok-free.app/api/update-heading';
+// ##################################################################
+
+
 export function CompassCard() {
     const [heading, setHeading] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -53,11 +62,18 @@ export function CompassCard() {
             return;
         }
 
+        if (BACKEND_URL.includes('YOUR_NGROK_URL_HERE')) {
+             toast({
+                variant: "destructive",
+                title: "設定錯誤",
+                description: "請先修改 src/components/compass-card.tsx 中的 BACKEND_URL 變數。",
+            });
+            return;
+        }
+
         setIsSending(true);
         try {
-            // 假設您的 Python 後端運行在 http://127.0.0.1:5000
-            // 並且有一個 /api/update-heading 的端點
-            const response = await fetch('http://127.0.0.1:5000/api/update-heading', {
+            const response = await fetch(BACKEND_URL, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -66,7 +82,8 @@ export function CompassCard() {
             });
 
             if (!response.ok) {
-                throw new Error('網路回應不正確');
+                const errorText = await response.text();
+                throw new Error(`網路回應不正確: ${errorText}`);
             }
 
             const result = await response.json();
@@ -74,13 +91,13 @@ export function CompassCard() {
                 title: "發送成功",
                 description: `後端回應: ${result.message}`,
             });
-            console.log('後端回應:', result);
 
         } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "無法連接到後端服務。";
             toast({
                 variant: "destructive",
                 title: "發送失敗",
-                description: "無法連接到後端服務。",
+                description: errorMessage,
             });
             console.error('發送到後端時發生錯誤:', error);
         } finally {
@@ -95,7 +112,7 @@ export function CompassCard() {
                     <Compass className="text-primary h-8 w-8" />
                     羅盤角度
                 </CardTitle>
-                <CardDescription className="pt-2">目前讀取到的裝置方向</CardDescription>
+                <CardDescription className="pt-2">將手機數據發送到您的電腦</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col items-center gap-4">
                 <div className="text-center bg-background/70 rounded-lg p-6 backdrop-blur-sm w-full">
@@ -113,7 +130,7 @@ export function CompassCard() {
                 
                 <Button onClick={sendDataToBackend} disabled={isSending || !isActive} size="lg" variant="secondary" className="w-full font-headline text-lg shadow-lg">
                     <Send className="mr-2 h-4 w-4" />
-                    {isSending ? '發送中...' : '發送數據至後端'}
+                    {isSending ? '發送中...' : '發送數據至電腦'}
                 </Button>
             </CardContent>
         </Card>
