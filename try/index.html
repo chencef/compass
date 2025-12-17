@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compass.js Demo</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+        }
+        .compass-container {
+            position: relative;
+            width: 250px;
+            height: 250px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.1s ease-out;
+        }
+        .needle {
+            width: 4px;
+            height: 100px;
+            background: linear-gradient(to top, #ddd 50%, red 50%);
+            position: absolute;
+            transform-origin: center;
+            /* We rotate the container, so the needle stays fixed or vice versa. 
+               Usually a compass rotates the *face* or the *needle*. 
+               Let's rotate the needle to point North (0deg). 
+               Heading 0 = North. 90 = East. 
+               CSS Rotate 0 = Up. 
+               If heading is 90 (East), physically North is -90 relative to phone top.
+               To emulate a needle pointing North: rotate(-heading).
+            */
+        }
+        .label {
+            position: absolute;
+            font-weight: bold;
+            color: #333;
+        }
+        .n { top: 10px; }
+        .s { bottom: 10px; }
+        .e { right: 10px; }
+        .w { left: 10px; }
+
+        .controls {
+            margin-top: 2rem;
+            text-align: center;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background: #0070f3;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        button:disabled {
+            background: #ccc;
+        }
+        #status {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #666;
+        }
+        #heading-display {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="compass-container">
+        <div class="label n">N</div>
+        <div class="label s">S</div>
+        <div class="label e">E</div>
+        <div class="label w">W</div>
+        <!-- Needle rotates to point North -->
+        <div id="needle" class="needle"></div>
+    </div>
+
+    <div id="heading-display">---&deg;</div>
+
+    <div class="controls">
+        <button id="btn-start">開始偵測 (Start)</button>
+        <button id="btn-stop" disabled>停止 (Stop)</button>
+        <div id="status">請點擊開始以允許羅盤權限</div>
+    </div>
+
+    <script src="compass.js"></script>
+    <script>
+        const statusEl = document.getElementById('status');
+        const headingEl = document.getElementById('heading-display');
+        const needleEl = document.getElementById('needle');
+        const btnStart = document.getElementById('btn-start');
+        const btnStop = document.getElementById('btn-stop');
+
+        const compass = new Compass({
+            onData: (heading) => {
+                // Update text
+                headingEl.innerHTML = Math.round(heading) + '&deg;';
+                
+                // Rotate needle. Heading 0 means North is "up" relative to device.
+                // If heading is 90 (East is "up"), North is at -90.
+                // So we rotate the needle by -heading degrees to keep it pointing North.
+                needleEl.style.transform = `rotate(${-heading}deg)`;
+            },
+            onError: (msg) => {
+                statusEl.textContent = '錯誤: ' + msg;
+                statusEl.style.color = 'red';
+            }
+        });
+
+        btnStart.addEventListener('click', () => {
+            compass.start().then(() => {
+                statusEl.textContent = '偵測中...';
+                statusEl.style.color = 'green';
+                btnStart.disabled = true;
+                btnStop.disabled = false;
+            });
+        });
+
+        btnStop.addEventListener('click', () => {
+            compass.stop();
+            statusEl.textContent = '已停止';
+            statusEl.style.color = '#666';
+            headingEl.innerHTML = '---&deg;';
+            btnStart.disabled = false;
+            btnStop.disabled = true;
+        });
+    </script>
+</body>
+</html>
